@@ -1,10 +1,20 @@
+import { createMistral } from "@ai-sdk/mistral";
 import { openrouter } from "@openrouter/ai-sdk-provider";
 import { generateText } from "ai";
 
-const getReviewModel = () => {
-  const envModel = process.env.REVIEW_MODEL?.split("#")[0]?.trim();
-  return envModel || "openrouter/free";
-};
+function getModel() {
+  if (process.env.MISTRAL_API_KEY) {
+    const mistral = createMistral({
+      apiKey: process.env.MISTRAL_API_KEY,
+    });
+    const model = process.env.MISTRAL_MODEL || "codestral-latest";
+    return mistral(model);
+  }
+
+  const modelName =
+    process.env.REVIEW_MODEL?.split("#")[0]?.trim() || "openrouter/free";
+  return openrouter(modelName);
+}
 
 const SYSTEM_PROMPT = `
 You are a senior software engineer performing an automated pull request review.
@@ -799,10 +809,10 @@ export async function generateReview(input: ReviewInput) {
     input.repoContextSnippets || [],
   );
 
-  const modelName = getReviewModel();
+  const model = getModel();
 
   const { text } = await generateText({
-    model: openrouter(modelName),
+    model: model as any,
     system: SYSTEM_PROMPT,
     abortSignal: AbortSignal.timeout(50_000), // Abort before Vercel maxDuration terminates
     prompt: `Repository: ${input.repoFullName}
